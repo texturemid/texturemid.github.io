@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a2927">
+<title>Neko Bio Page</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;500;600;700&display=swap">
+<style>
+/* =====================================================================
+   GIAO DIỆN — trang bio kiểu "guns.lol": nền toàn màn hình, màn hình chờ,
+   huy hiệu, lượt xem và chú mèo pixel chạy theo ngón tay / con trỏ.
+   Muốn đổi màu, font hay vị trí thì sửa ở khối :root ngay bên dưới.
+   ===================================================================== */
+:root{
+  --bg:#2a2927;                       /* màu nền dự phòng */
+  --ink:#ffffff;                      /* màu chữ & biểu tượng */
+  --glass:rgba(255,255,255,.09);      /* nền kính của hàng huy hiệu */
+  --glass-line:rgba(255,255,255,.08); /* viền của hàng huy hiệu */
+  --tip:rgba(60,60,60,.62);           /* nền bong bóng chú thích */
+  --tip-line:rgba(0,0,0,.16);         /* viền bong bóng chú thích */
+  --font:"Comfortaa","Quicksand",ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --dim:.08;                          /* độ tối của nền sau khi vào (đặt trong CONFIG) */
+  --art:                              /* nền mặc định khi chưa có ảnh/video */
+    radial-gradient(60% 46% at 78% 26%, rgba(214,205,193,.50), transparent 70%),
+    radial-gradient(70% 56% at 16% 80%, rgba(128,108,94,.55), transparent 72%),
+    radial-gradient(52% 40% at 64% 84%, rgba(190,186,180,.32), transparent 70%),
+    linear-gradient(165deg,#5d5852 0%,#403d39 52%,#2a2826 100%);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;overscroll-behavior:none}
+body{
+  margin:0;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:var(--font);-webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  user-select:none;-webkit-user-select:none;
+}
+
+/* ---------- Nền ---------- */
+#bg{
+  position:fixed;inset:0;z-index:0;overflow:hidden;
+  background:var(--art);background-size:cover;background-position:center;
+  filter:brightness(calc(1 - var(--dim)));
+}
+#bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* ---------- Màn hình chờ ---------- */
+#splash{
+  position:fixed;inset:0;z-index:20;display:grid;place-items:center;
+  cursor:pointer;outline:none;
+}
+/* lớp phủ tối + mờ: bỏ ra khi người xem chạm vào */
+#splash::before{
+  content:"";position:absolute;inset:0;background:rgba(0,0,0,.78);
+  -webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px);
+  transition:background-color .7s ease,-webkit-backdrop-filter .4s ease,backdrop-filter .4s ease;
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  #splash::before{background:rgba(0,0,0,.92)}
+}
+#splash .mark,#splash .text{position:relative;transition:opacity .55s ease}
+#splash .mark{display:block;width:36.2px;height:30.2px;overflow:visible;filter:drop-shadow(0 0 12px rgba(255,255,255,.22))}
+#splash .text{font-size:18px;font-weight:600;letter-spacing:.18em;text-shadow:0 0 14px rgba(255,255,255,.25)}
+#app:not(.locked) #splash{pointer-events:none;visibility:hidden;transition:visibility 0s linear .9s}
+#app:not(.locked) #splash::before{background:rgba(0,0,0,0);-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}
+#app:not(.locked) #splash .mark,#app:not(.locked) #splash .text{opacity:0}
+
+/* ---------- Thẻ thông tin (huy hiệu + lượt xem) ---------- */
+#card{
+  position:fixed;z-index:10;left:50%;top:calc(50% + 52px);
+  width:min(290px,calc(100vw - 32px));
+  transform:translate(-50%,8px);opacity:0;pointer-events:none;
+  transition:opacity .9s ease .2s,transform .9s cubic-bezier(.2,.7,.2,1) .2s;
+}
+#app:not(.locked) #card{opacity:1;transform:translate(-50%,0)}
+
+.badges{
+  display:flex;gap:5.5px;width:max-content;margin:0 auto;padding:7px 11px;
+  border:1px solid var(--glass-line);border-radius:18px;background:var(--glass);
+  -webkit-backdrop-filter:blur(6px) saturate(1.1);backdrop-filter:blur(6px) saturate(1.1);
+}
+.badge{
+  position:relative;display:block;width:20px;height:20px;margin:0;padding:0;border:0;
+  background:none;color:#fff;font:inherit;cursor:pointer;pointer-events:auto;
+  -webkit-appearance:none;appearance:none;
+}
+.badge .ico{
+  display:block;width:20px;height:20px;object-fit:contain;overflow:visible;
+  filter:drop-shadow(0 0 2.5px rgba(255,255,255,.45));transition:opacity .22s ease;
+}
+.badge[data-icon="bunny"] .ico,.badge[data-icon="flame"] .ico{filter:drop-shadow(0 0 3.5px rgba(255,255,255,.7))}
+.badges.tipping .ico{opacity:.5}   /* khi có chú thích, các biểu tượng mờ đi */
+.badge:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:4px;border-radius:6px}
+
+.tip{
+  position:absolute;left:50%;bottom:calc(100% + 8px);white-space:nowrap;pointer-events:none;
+  padding:7px 13px;border-radius:999px;background:var(--tip);border:1.7px solid var(--tip-line);
+  color:#f6f6f6;font-size:14px;font-weight:500;line-height:15px;letter-spacing:.1px;
+  opacity:0;transform:translate(-50%,5px) scale(.94);transform-origin:50% 100%;
+  transition:opacity .18s ease,transform .24s cubic-bezier(.2,.8,.3,1);
+}
+.badge.on .tip{opacity:1;transform:translate(-50%,0) scale(1)}
+
+.views{
+  display:flex;align-items:center;gap:6.7px;height:17px;margin-top:24px;
+  font-size:13px;font-weight:500;line-height:1;letter-spacing:.2px;
+  text-shadow:0 1px 8px rgba(0,0,0,.28);
+}
+.views svg{flex:none;width:17.3px;height:12.6px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.25))}
+.views[hidden]{display:none}
+
+@media (prefers-reduced-motion:reduce){
+  #card,#splash,#splash::before,#splash .mark,#splash .text,.tip{transition-duration:.01ms!important;transition-delay:0s!important}
+}
+</style>
+</head>
+<body>
+
+<div id="app" class="locked">
+
+<div id="bg" aria-hidden="true"></div>
+
+<main id="card">
+  <div class="badges" id="badges"></div>
+  <div class="views" id="views">
+    <svg viewBox="1 4.5 22 15" aria-hidden="true"><path fill="#fff" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+    <span id="viewCount">0</span>
+  </div>
+</main>
+
+<div id="splash" role="button" tabindex="0" aria-label="Chạm để vào"></div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ===================================================================
+     CẤU HÌNH — bạn chỉ cần sửa khối này (đừng xoá dấu phẩy, dấu ngoặc)
+     =================================================================== */
+  var CONFIG = {
+    // Tên hiện trên tab trình duyệt
+    title: "Neko Bio Page",
+
+    // Nền: đường dẫn tới ảnh (.jpg .png .webp .gif) hoặc video (.mp4 .webm).
+    // Đặt file cùng thư mục với index.html rồi ghi tên, ví dụ "nen.jpg".
+    // Để "" thì dùng nền mặc định.
+    background: "",
+    backgroundDim: 0.08,       // 0 = giữ nguyên độ sáng, 1 = đen kịt
+
+    // Nhạc nền (mp3/ogg/wav). Chỉ phát sau khi người xem chạm vào màn hình chờ.
+    music: "",
+    musicVolume: 0.6,          // 0 → 1
+
+    // Màn hình chờ. text để "" thì hiện ký hiệu mặc định ở giữa màn hình,
+    // hoặc ghi chữ riêng, ví dụ text: "chạm để vào".
+    splash: { enabled: true, text: "" },
+
+    // Huy hiệu. icon: "diamond" | "bunny" | "flame" hoặc đường dẫn ảnh (png/svg/webp).
+    badges: [
+      { icon: "diamond", label: "Premium" },
+      { icon: "bunny",   label: "Easter 2026" },
+      { icon: "flame",   label: "Server Booster" }
+    ],
+
+    // Lượt xem (con số tự điền, không phải bộ đếm thật)
+    views: { show: true, count: 2402 },
+
+    // Chú mèo pixel chạy theo con trỏ / ngón tay
+    neko: { enabled: true, speed: 10, size: 1 }
+  };
+
+  /* ===================================================================
+     Từ đây trở xuống là phần chạy của trang — không cần sửa
+     =================================================================== */
+  var $ = function (s) { return document.querySelector(s); };
+  var body = document.body;
+  var app = $("#app");
+
+  /* ---------- Biểu tượng huy hiệu ---------- */
+  var ICONS = {
+    diamond:
+      '<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><defs><mask id="nk-gem"><rect width="20" height="20" fill="#fff"/>' +
+      '<path d="M3.3-.3 6.2 6.2 9.9-.3l3.7 6.5 3-6.5M0 6.2h20M6.2 6.2l3.8 13.4 3.6-13.4" fill="none" stroke="#000" stroke-width="1.05"/></mask></defs>' +
+      '<path d="M4.05 0h11.9L20 6.2 10 19.4 0 6.2z" fill="#fff" mask="url(#nk-gem)"/></svg>',
+    bunny:
+      '<svg class="ico" viewBox="0 0 14 20" aria-hidden="true"><defs><mask id="nk-bun"><rect width="14" height="20" fill="#fff"/>' +
+      '<ellipse cx="3.5" cy="6" rx="1.25" ry="4.4" transform="rotate(-9 3.5 6)"/><ellipse cx="10.5" cy="6" rx="1.25" ry="4.4" transform="rotate(9 10.5 6)"/></mask></defs>' +
+      '<g fill="#fff" mask="url(#nk-bun)"><ellipse cx="3.6" cy="6.1" rx="3" ry="6.2" transform="rotate(-9 3.6 6.1)"/><ellipse cx="10.4" cy="6.1" rx="3" ry="6.2" transform="rotate(9 10.4 6.1)"/></g>' +
+      '<ellipse cx="7" cy="15.5" rx="6.6" ry="4.5" fill="#fff"/>' +
+      '<g fill="#000" fill-opacity=".2"><circle cx="5.3" cy="14.5" r=".55"/><circle cx="8.7" cy="14.5" r=".55"/><path d="M6.4 16.2h1.2l-.6.9z"/></g></svg>',
+    flame:
+      '<svg class="ico" viewBox="0 0 15.6 20" aria-hidden="true">' +
+      '<path fill="#fff" fill-rule="evenodd" d="M.4 13.2C.4 10.6 1.5 8.6 2.6 7.2c.2 1.4.8 2.4 1.8 3.2C4.2 7 6.4 3.2 9.2 0c.4 3.4 2.2 6 4 8 1.4 1.6 2.2 3.2 2.2 5.2 0 3.8-3.4 6.8-7.5 6.8S.4 17 .4 13.2zM10.4 11.1c1.8 1.5 2 4.1.5 5.3-1 .8-2.9.9-4.3 0 1.8-.1 2.8-1.2 2.8-2.6 0-1 .1-1.8 1-2.7z"/></svg>'
+  };
+
+  /* ---------- Tiêu đề, nền, độ tối ---------- */
+  document.title = CONFIG.title;
+  document.documentElement.style.setProperty("--dim", String(CONFIG.backgroundDim));
+  (function setBackground() {
+    var src = CONFIG.background, bg = $("#bg");
+    if (!src) return;
+    if (/\.(mp4|webm|ogv|mov)(\?|#|$)/i.test(src)) {
+      var v = document.createElement("video");
+      v.src = src; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+      v.setAttribute("playsinline", ""); v.setAttribute("muted", "");
+      bg.appendChild(v);
+      var p = v.play(); if (p && p.catch) p.catch(function () {});
+    } else {
+      bg.style.backgroundImage = 'url("' + src.replace(/"/g, "%22") + '")';
+    }
+  })();
+
+  /* ---------- Huy hiệu + chú thích ---------- */
+  var badgeWrap = $("#badges"), badgeEls = [], hideTimer = 0;
+  CONFIG.badges.forEach(function (b) {
+    var el = document.createElement("button");
+    el.type = "button"; el.className = "badge"; el.setAttribute("aria-label", b.label);
+    el.setAttribute("data-icon", ICONS[b.icon] ? b.icon : "custom");
+    if (ICONS[b.icon]) el.innerHTML = ICONS[b.icon];
+    else { var im = new Image(); im.className = "ico"; im.alt = ""; im.src = b.icon; el.appendChild(im); }
+    var tip = document.createElement("span"); tip.className = "tip"; tip.setAttribute("role", "tooltip"); tip.textContent = b.label;
+    el.appendChild(tip);
+    badgeWrap.appendChild(el); badgeEls.push(el);
+  });
+  function showTip(b, auto) {
+    clearTimeout(hideTimer);
+    badgeEls.forEach(function (x) { x.classList.toggle("on", x === b); });
+    badgeWrap.classList.add("tipping");
+    if (auto) hideTimer = setTimeout(hideTips, 2600);
+  }
+  function hideTips() { clearTimeout(hideTimer); badgeWrap.classList.remove("tipping"); badgeEls.forEach(function (x) { x.classList.remove("on"); }); }
+  badgeEls.forEach(function (b) {
+    b.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") showTip(b, false); });
+    b.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") hideTips(); });
+    b.addEventListener("pointerdown", function (e) { if (e.pointerType !== "mouse") showTip(b, true); });
+    b.addEventListener("focus", function () { if (b.matches(":focus-visible")) showTip(b, false); });
+    b.addEventListener("blur", hideTips);
+  });
+  document.addEventListener("pointerdown", function (e) { if (!e.target.closest(".badge")) hideTips(); });
+
+  /* ---------- Lượt xem ---------- */
+  var viewsEl = $("#views");
+  if (CONFIG.views && CONFIG.views.show) $("#viewCount").textContent = Number(CONFIG.views.count).toLocaleString("en-US");
+  else viewsEl.hidden = true;
+
+  /* ---------- Nhạc ---------- */
+  var audio = null;
+  if (CONFIG.music) {
+    audio = new Audio(CONFIG.music); audio.loop = true; audio.preload = "auto";
+    audio.volume = Math.max(0, Math.min(1, CONFIG.musicVolume));
+  }
+  function startMusic() { if (audio) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); } }
+
+  /* ---------- Màn hình chờ ---------- */
+  var splash = $("#splash");
+  var MARK =
+    '<svg class="mark" viewBox="0 0 36.2 30.2" aria-hidden="true"><g fill="#fff">' +
+    '<path d="M.1 2.4h4.2V0h3.9v2.4h3.9v3.3H8.2v5.2l7.2-5.4h3.5v10.8h4.2v3.6h-4v2.4h-4v-2.4h-3.7v-3.6h3.7v-5.8l-7.3 5.2H4.3V5.7H.1z"/>' +
+    '<path fill-rule="evenodd" d="M30.77 3.31a5.44 5.44 0 1 0 .001 0zm0 1.75a3.69 3.69 0 1 1-.001 0z"/>' +
+    '<path d="M27.7 13.8h6.7l-2.25 5.1v10.4q0 .9-1.1.9t-1.1-.9V18.9z"/></g></svg>';
+  var entered = false;
+  function enter() {
+    if (entered) return; entered = true;
+    app.classList.remove("locked");
+    startMusic();
+  }
+  if (CONFIG.splash && CONFIG.splash.enabled) {
+    if (CONFIG.splash.text) { splash.innerHTML = '<span class="text"></span>'; splash.firstChild.textContent = CONFIG.splash.text; }
+    else splash.innerHTML = MARK;
+    splash.addEventListener("click", enter);
+    splash.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); enter(); } });
+  } else {
+    splash.remove(); app.classList.remove("locked"); entered = true;
+    var once = function () { startMusic(); document.removeEventListener("pointerdown", once); };
+    document.addEventListener("pointerdown", once);
+  }
+
+  /* ===================================================================
+     MÈO PIXEL (neko) — chạy theo con trỏ, ngồi chờ, ngủ gật
+     =================================================================== */
+  function startNeko(cfg) {
+    var CELL = 40, size = cfg.size || 1, SPEED = cfg.speed || 10;
+    var cv = document.createElement("canvas");
+    cv.width = cv.height = CELL; cv.setAttribute("aria-hidden", "true");
+    var s = cv.style;
+    s.position = "fixed"; s.left = "0"; s.top = "0"; s.width = s.height = CELL * size + "px";
+    s.pointerEvents = "none"; s.zIndex = "50"; s.imageRendering = "pixelated"; s.willChange = "transform";
+    body.appendChild(cv);
+    var ctx = cv.getContext("2d");
+
+    // dựng sẵn từng tư thế (và bản lật ngang) từ dữ liệu điểm ảnh ở cuối file
+    var sheet = {};
+    Object.keys(SPRITES).forEach(function (name) {
+      var sp = SPRITES[name], rows = sp.r.split("|");
+      var a = document.createElement("canvas"); a.width = a.height = CELL;
+      var g = a.getContext("2d");
+      rows.forEach(function (row, j) {
+        for (var i = 0; i < row.length; i++) {
+          var ch = row.charAt(i); if (ch === ".") continue;
+          g.fillStyle = ch === "W" ? "#fff" : "#000"; g.fillRect(sp.x + i, sp.y + j, 1, 1);
+        }
+      });
+      var b = document.createElement("canvas"); b.width = b.height = CELL;
+      var h = b.getContext("2d"); h.translate(CELL, 0); h.scale(-1, 1); h.drawImage(a, 0, 0);
+      sheet[name] = [a, b];
+    });
+
+    var cur = "", x = 32, y = 32, mx = 0, my = 0;
+    var tick = 0, idleTime = 0, idleAnim = null, idleFrame = 0;
+
+    function draw(name, flip) {
+      var key = name + (flip ? "f" : "");
+      if (key === cur) return; cur = key;
+      ctx.clearRect(0, 0, CELL, CELL); ctx.drawImage(sheet[name][flip ? 1 : 0], 0, 0);
+    }
+    function place() {
+      var half = CELL * size / 2;
+      s.transform = "translate3d(" + Math.round(x - half) + "px," + Math.round(y - half) + "px,0)";
+    }
+    function aim(e) {
+      var t = e.touches && e.touches[0] ? e.touches[0] : e;
+      mx = t.clientX; my = t.clientY;
+    }
+    window.addEventListener("pointermove", aim, { passive: true });
+    window.addEventListener("pointerdown", aim, { passive: true });
+    window.addEventListener("touchstart", aim, { passive: true });
+    window.addEventListener("touchmove", aim, { passive: true });
+
+    function idle() {
+      idleTime++;
+      // ngồi yên một lúc thì thỉnh thoảng gà gật (≈ 1/200 mỗi nhịp 0,1s)
+      if (idleTime > 10 && idleAnim === null && Math.floor(Math.random() * 200) === 0) idleAnim = "sleeping";
+      if (idleAnim === "sleeping") {
+        if (idleFrame < 8) draw("tired");
+        else draw(Math.floor(idleFrame / 4) % 2 ? "sleep_b" : "sleep_a");
+        if (idleFrame > 192) { idleAnim = null; idleFrame = 0; return; }
+        idleFrame++;
+        return;
+      }
+      draw("idle");
+    }
+    function frame() {
+      tick++;
+      var dx = x - mx, dy = y - my, dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < SPEED || dist < 48) { idle(); return; }
+      idleAnim = null; idleFrame = 0;
+      if (idleTime > 1) {                 // giật mình: dựng tai lên rồi mới chạy
+        draw("alert");
+        idleTime = Math.min(idleTime, 7) - 1;
+        return;
+      }
+      var nx = dx / dist, ny = dy / dist, up = ny > 0.5, a = tick % 2 === 0;
+      if (up) draw(a ? "n_a" : "n_b", false);
+      else draw(a ? "se_a" : "se_b", nx > 0);
+      x -= nx * SPEED; y -= ny * SPEED;
+      x = Math.min(Math.max(16, x), window.innerWidth - 16);
+      y = Math.min(Math.max(16, y), window.innerHeight - 16);
+      place();
+    }
+    draw("idle"); place();
+    setInterval(frame, 100);
+  }
+  /* ===================================================================
+     DỮ LIỆU ĐIỂM ẢNH CỦA MÈO (W = trắng, K = đen, . = trong suốt)
+     =================================================================== */
+  var SPRITES = {
+    idle: { x: 7, y: 7, r: "......K.......K...........|.....KWK.....KWK..........|.....KWWK...KWWK..........|....KWWWK...KWWWK.........|....KWWWWK.KWWWWK.........|...KWWWWWKKKWWWWWK........|...KWWWWWWWWWWWWWK........|...KWWWKWWWWWKWWWK........|...KWWWKWWWWWKWWWK........|...KWWWKWWWWWKWWWK........|...KWWWWWWWWWWWWWK........|...KWKKKWWKWWKKKWK........|....KWWWWWWWWWWWK.........|.....KWWWWWWWWWK..........|......KKKWWWKKK...........|........KWWWK.............|.......KWWWWWK............|......KWWWWWWWK...........|.....KWWWWWWWWWK..........|..KK.KWWWWWWWWWK.KK.......|.KWWKKWWWWKWWWWKKWWK......|KWWWWKKWWWKWWWKKWWWWK.....|KWWWWWKWWWKWWWKWWWWWK.....|KKKWWWKWWWKWWWKWWWKKKKKKK.|KWWWWWKWWKKKWWKWWWWWKWWWWK|KKKKKKKKKK.KKKKKKKKKKKKKKK" },
+    alert: { x: 1, y: 6, r: ".....K.....................K.....|......K.....K.......K.....K......|.......K...KWK.....KWK...K.......|........K..KWWK...KWWK..K........|.KK.......KWWWK...KWWWK.......KK.|...KK.....KWWWWK.KWWWWK.....KK...|.....KK..KWWWWWKKKWWWWWK..KK.....|.........KWWWWWWWWWWWWWK.........|.........KWWWKWWWWWKWWWK.........|KKKK.....KWWWKWWWWWKWWWK.....KKKK|.........KWWWKWWWWWKWWWK.........|.........KWWWWWWWWWWWWWK.........|.........KWKKKWWKWWKKKWK.........|..........KWWWWWWWWWWWK..........|...........KWWWWWWWWWK...........|............KKKWWWKKK...KKK......|..............KWWWK....KKWK......|.............KWWWWWK...KWWK......|............KWWWWWWWK.KWWKK......|...........KWWWWWWWWWKWWKK.......|........KK.KWWWWWWWWWKWKKK.......|.......KWWKKWWWWKWWWWKKWWKK......|......KWWWWKKWWWKWWWKKWWWWK......|......KWWWWWKWWWKWWWKWWWWWK......|......KKKWWWKWWWKWWWKWWWKKK......|......KWWWWWKWWKKKWWKWWWWWK......|......KKKKKKKKKK.KKKKKKKKKK......" },
+    tired: { x: 7, y: 7, r: "......K.......K...........|.....KWK.....KWK..........|.....KWWK...KWWK..........|....KWWWK...KWWWK.........|....KWWWWK.KWWWWK.........|...KWWWWWKKKWWWWWK........|...KWWWWWWWWWWWWWK........|...KWWWWWWWWWWWWWK........|...KWWWWWWWWWWWWWK........|...KWWKKKWWWKKKWWK........|...KWWWWWWWWWWWWWK........|...KWKKKWWKWWKKKWK........|....KWWWWWWWWWWWK.........|.....KWWWWWWWWWK..........|......KKKWWWKKK...........|........KWWWK.............|.......KWWWWWK............|......KWWWWWWWK...........|.....KWWWWWWWWWK..........|..KK.KWWWWWWWWWK.KK.......|.KWWKKWWWWKWWWWKKWWK......|KWWWWKKWWWKWWWKKWWWWK.....|KWWWWWKWWWKWWWKWWWWWK.....|KKKWWWKWWWKWWWKWWWKKKKKKK.|KWWWWWKWWKKKWWKWWWWWKWWWWK|KKKKKKKKKK.KKKKKKKKKKKKKKK" },
+    se_a: { x: 5, y: 6, r: ".........KKKKKKK..............|.KKKKK..KWWWWWWKKK............|KWWWWWK..KKKWWWKWWK...........|.KKKWWWK...KWWKWWK............|....KWWWKKKWWKWWKK............|....KWWWWWKKKWWKWWK...........|....KWWWWWWWWWWWWWWK..........|....KWWWWWWWWWWWWWWWK.KK......|....KWWWWWWWWWWWWWWWKKWK....KK|....KWWWWWWWWWWWWWWWKWWKK.KKWK|.....KWWWWWWWWWWWWWKWWWWKKWWWK|......KWWWWWWWWWWKKWWWWWWKWWWK|.......KWWWWWWWWKWWWWWWWWKWWK.|........KKWWWWWWKWWWWWWWWWWWK.|..........KWWWWWKWWWWWWWWWWWK.|...........KWWWWWWWWWWWWWWWWK.|...........KWWWWKKKWWWKWWWKWK.|............KWWWWWWKWWKWWWKWK.|............KWWKWWWWWWKWWWKWK.|.............KWWKWWWWWWWWWWWK.|..............KWWKKWWWWWWKWKK.|...............KWWWKKKKWWWKK..|................KWWWWKKKKKWK..|.................KWWWK..KWWWK.|.................KWWWK...KWWK.|..................KWWK...KWWK.|...................KKK....KK.." },
+    se_b: { x: 7, y: 7, r: "....KKK...................|.KKKWWWKKK................|KWWWWWWWWKKKKK............|.KKKKKKKWWWWWWK...........|...KKKWWWWWWWWWK..........|..KKWWWWWWWWWWWWK.........|.KKWWWWWWWWWWWWWWKKK...KK.|.KWWWWWWWWWWWWWWKKWK..KWK.|.KWWWWWKWWWWWWWWKWWK.KWWK.|.KWWWWWWKWWWWWWKWWWKKWWWK.|.KWWWWWWWKWWWWKWWWWWWWWWK.|.KWWWWWWWKWWWKWWWWWWWWWWK.|..KWWWWWWKWWWKWWWWWWWWWWK.|..KWWWWWWKWWWKWWWWKWWWKWWK|..KWWWWWWKWWWKWWWWKWWWKWWK|..KWWWWWKWWWKKKKWWKWWWKWWK|..KWWWWWKWWWWWWWWWWWWWWWWK|..KWWWWWKWWWWWWWWWWWWWKWWK|...KWWWKWWWKWWWWWWWWWWWWWK|....KWWKWWWKWWKWWWWWWKKWK.|....KWWWKWKWWWWKKKKKKK.K..|.....KWWKWKWWWWKWWWWWK....|.....KWWKKWWWWKWWWWKK.....|......KWWKWWKKKKWWK.......|......KKWKKKK...KK........|.......KKK................" },
+    n_a: { x: 10, y: 5, r: "........KKKK........|.KKKKKKKWWWWKKKKKKK.|KWKKWKWWWWWWWWKWKKWK|KWWKKWWKWWWWKWWKKWWK|KWWKWWWKWWWWKWWWKWWK|KWWKWWWKWWWWKWWWKWWK|KWKWWWWWWWWWWWWWWKWK|KWKKKKKWWWWWWKKKKKWK|KWKWWWWWWWWWWWWWWKWK|KWWKWWWKWWWKWWWWKWWK|.KWKKKKWWWWWKKKKKWK.|.KWWKWWWWWWWWWWKWWK.|.KWWWKKKWWWWKKKWWWK.|.KWWWWWWWWWWWWWWWWK.|..KWWWWWWWWWWWWWWK..|..KWKKWWWWWWWWKKWK..|..KKWWWWWKKWWWWWKK..|..KWWWWWKWWKWWWWWK..|.KWWWWWWKWWKWWWWWWK.|.KWWWWWWKWWKWWWWWWK.|.KWWWWWWKWWKWWWWWWK.|.KWWWWWWKWWKWWWWWWK.|.KWWWWWWKWWKWWWWWWK.|.KWWWWWWWWWWWWWWWWK.|.KWWWWWWKKKKWWWWWWK.|..KWWWWWK..KWWWWWK..|..KWWWWK....KWWWWK..|..KWWWK......KWWWK..|..KWWK........KWWK..|...KK..........KK..." },
+    n_b: { x: 10, y: 5, r: "........KKKK........|.....KKKWWWWKKK.....|.....KWWWWWWWWK.....|...KKWWKWWWWKWWKK...|...KWWWKWWWWKWWWK...|...KWWWKWWWWKWWWK...|..KWWWWWWWWWWWWWWK..|..KKKKKWWWWWWKKKKK..|..KWWWWWWWWWWWWWWK..|...KWWWKWWWKWWWWK...|...KKKKWWWWWKKKKK...|....KWWWWWWWWWWK....|.KKKKKKKWWWWKKKKKKK.|KKWWKWWWWWWWWWWKWWKK|KWWKWWWWWWWWWWWWKWWK|KWWKWWWWWWWWWWWWKWWK|KWKWWWWWWWWWWWWWWKWK|KWWWWWWWWWWWWWWWWWWK|.KWWWWWWWWWWWWWWWWK.|.KWWWWWWWWWWWWWWWWK.|.KWWWWWWWWWWWWWWWWK.|.KWWWWWWWWWWWWWWWWK.|..KWWWWWWWWWWWWWWK..|...KKWWWWWWWWWWKK...|.....KKKKWWKKKK.....|........KWWK........|........KWWK........|........KWWK........|........KWWK........|.........KK........." },
+    sleep_a: { x: 7, y: 10, r: ".......KKK................|......KWWWK...............|.......KWK................|......KWWWK...............|.......KKK................|..........................|..K......K................|.KWK....KWKKKKKKKKK.......|.KWWKKKKWWWWWWWWWWWKKK....|.KWWWWWWWWWWWWWWWWWWWWK...|.KWWWWWWWWWWWWWWWWWWWWWK..|KWWWWWWWWWWWWWWWWWWWWWWWK.|KWWWWWWWWWWWWWWWWWWWWWWWK.|KWWKKWWWKKWWWWWWWWWWWWWWK.|KWWWWWWWWWWWWWWWWWWWWWWWK.|KWWWWWKWWWWWWWWWWWWWWWWWWK|.KWWWWWWWWWWWWWWWWWWWWWWWK|..KKWWWWKKWWWWWWWWWKKKKKK.|....KKKK..KKKKKKKKK......." },
+    sleep_b: { x: 7, y: 10, r: "..........KKKK............|.........KWWWWK...........|..........KKWK............|..........KWKK............|.........KWWWWK...........|..........KKKK............|..K......K................|.KWK....KWKKKKKKKKK.......|.KWWKKKKWWWWWWWWWWWKKK....|.KWWWWWWWWWWWWWWWWWWWWK...|.KWWWWWWWWWWWWWWWWWWWWWK..|KWWWWWWWWWWWWWWWWWWWWWWWK.|KWWWWWWWWWWWWWWWWWWWWWWWK.|KWWKKWWWKKWWWWWWWWWWWWWWK.|KWWWWWWWWWWWWWWWWWWWWWWWK.|KWWWWWKWWWWWWWWWWWWWWWWWWK|.KWWWWWWWWWWWWWWWWWWWWWWWK|..KKWWWWKKWWWWWWWWWKKKKKK.|....KKKK..KKKKKKKKK......." }
+  };
+
+  // khởi động mèo sau khi dữ liệu điểm ảnh đã sẵn sàng
+  if (CONFIG.neko && CONFIG.neko.enabled) startNeko(CONFIG.neko);
+})();
+</script>
+</body>
+</html>
